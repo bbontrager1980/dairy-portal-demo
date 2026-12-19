@@ -17,6 +17,14 @@ from flask import session, Flask, request, abort, jsonify, render_template_strin
 
 app = Flask(__name__)
 
+@app.template_filter("money")
+def format_money(value):
+    amount = float(value)
+    if amount < 0:
+        return f"-${abs(amount):,.2f}"
+    return f"${amount:,.2f}"
+
+
 app.config.update(
     SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
     SESSION_COOKIE_NAME="dairy_demo_session",
@@ -652,7 +660,7 @@ HTML_FORM = """
         {% for ret in return_items %}
         <tr>
           <td>{{ ret.label }}</td>
-          <td>${{ "%.2f"|format(ret.price) }}</td>
+          <td>{{ (ret.price)|money }}</td>
           <td><input type="number" id="ret_{{ loop.index0 }}" data-uuid="{{ ret.uuid }}" data-label="{{ ret.label|e }}" name="ret_{{ loop.index0 }}" min="0" step="1" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td>
         </tr>
         {% endfor %}
@@ -675,7 +683,7 @@ HTML_FORM = """
         {% for item in items %}
         <tr>
           <td>{{ item.label }}</td>
-          <td>${{ "%.2f"|format(item.price) }}</td>
+          <td>{{ (item.price)|money }}</td>
           <td><input type="number" id="qty_{{ loop.index0 }}" data-uuid="{{ item.uuid }}" name="qty_{{ loop.index0 }}" min="0" step="1" inputmode="numeric" pattern="[0-9]*" placeholder="0"></td>
         </tr>
         {% endfor %}
@@ -1390,7 +1398,7 @@ HTML_CONFIRMATION = """
       </div>
       <div>
         <div class="quick-stat-label">Estimated subtotal</div>
-        <div class="quick-stat-value">${{ "%.2f"|format(subtotal) }}</div>
+        <div class="quick-stat-value">{{ (subtotal)|money }}</div>
       </div>
     </div>
     <div class="quick-jump" id="quickJumpText">View Your Submitted Order &#8595;</div>
@@ -1429,8 +1437,16 @@ HTML_CONFIRMATION = """
         <p><strong>Credit Note #:</strong> {{ credit_note_ref }} ({{ credit_note_units }} return units)</p>
       {% endif %}
       <p><strong>Change Deadline:</strong> {{ cutoff_str }}</p>
-      <p><strong>Order Size:</strong> {{ lines|length }} items / {{ total_units }} units</p>
-      <p><strong>Estimated Net Subtotal:</strong> ${{ "%.2f"|format(subtotal) }}</p>
+      {% set counts = namespace(ordered=0, returned=0) %}
+      {% for line in lines %}
+        {% if line.Qty < 0 %}
+          {% set counts.returned = counts.returned - line.Qty %}
+        {% else %}
+          {% set counts.ordered = counts.ordered + line.Qty %}
+        {% endif %}
+      {% endfor %}
+      <p><strong>Order Size:</strong> {{ counts.ordered|int }} ordered / {{ counts.returned|int }} returned / {{ (counts.ordered - counts.returned)|int }} net units</p>
+      <p><strong>Estimated Net Subtotal:</strong> {{ (subtotal)|money }}</p>
     </div>
 
     <table>
@@ -1444,13 +1460,13 @@ HTML_CONFIRMATION = """
       <tr>
         <td>{{ line.LineDescription }}</td>
         <td class="num">{{ line.Qty|int }}</td>
-        <td class="num">${{ "%.2f"|format(line.SalesUnitPrice) }}</td>
-        <td class="num">${{ "%.2f"|format(line.Qty * line.SalesUnitPrice) }}</td>
+        <td class="num">{{ (line.SalesUnitPrice)|money }}</td>
+        <td class="num">{{ (line.Qty * line.SalesUnitPrice)|money }}</td>
       </tr>
       {% endfor %}
       <tr>
         <th colspan="3">Estimated Net Subtotal</th>
-        <th class="num">${{ "%.2f"|format(subtotal) }}</th>
+        <th class="num">{{ (subtotal)|money }}</th>
       </tr>
     </table>
 
