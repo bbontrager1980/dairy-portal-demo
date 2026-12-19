@@ -1,4 +1,5 @@
 import demo_mock
+import secrets
 import re
 import urllib.request
 import urllib.request
@@ -15,6 +16,36 @@ import requests
 from flask import session, Flask, request, abort, jsonify, render_template_string, send_file
 
 app = Flask(__name__)
+
+app.config.update(
+    SECRET_KEY=os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_NAME="dairy_demo_session",
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.environ.get("FLY_APP_NAME")),
+)
+
+
+@app.after_request
+def prevent_order_response_caching(response):
+    if request.path.startswith("/order/"):
+        response.headers["Cache-Control"] = "no-store, private"
+    return response
+
+
+def get_visitor_id():
+    if "visitor_id" not in session:
+        session["visitor_id"] = secrets.token_hex(32)
+    return session["visitor_id"]
+
+
+def visitor_order_key(token):
+    return (token, get_visitor_id())
+
+
+def visitor_cache_prefix(token):
+    return f"{token}:{get_visitor_id()}:"
+
 
 CONFIG_PATH = os.environ.get(
     "CONFIG_PATH",
@@ -65,9 +96,6 @@ MOBILE_UA_RE = re.compile(
 IN_FLIGHT_TOKENS = set()
 LOCK = threading.Lock()
 
-# Track recent submissions in memory: {token: timestamp}
-RECENT_SUBMISSIONS = {}
-COOLDOWN_SECONDS = 60 * 60 * 12
 
 # Cache inferred usual delivery weekdays from Manager.io: {cache_key: (timestamp, [weekday_ints])}
 CUSTOMER_USUAL_DAYS_CACHE = {}
@@ -1896,7 +1924,7 @@ def get_customer_usual_weekdays(token, customer, list_url="", api_key=""):
     if not isinstance(customer, dict):
         return []
 
-    cache_key = f"{token}:{customer.get('uuid', '')}:{customer.get('name', '')}"
+    cache_key = visitor_cache_prefix(token) + f"{customer.get('uuid', '')}:{customer.get('name', '')}"
     cached = CUSTOMER_USUAL_DAYS_CACHE.get(cache_key)
     if cached and (time.time() - cached[0]) < USUAL_DAYS_CACHE_TTL and cached[1]:
         return cached[1]
@@ -1907,8 +1935,10 @@ def get_customer_usual_weekdays(token, customer, list_url="", api_key=""):
         return remote_days
 
     local_weekdays = []
-    for entry in reversed(ORDERS):
+    for entry in reversed(read_log_entries()):
         if entry.get("token") != token:
+            continue
+        if entry.get("visitor_id") != get_visitor_id():
             continue
         d_str = _normalize_date_str(entry.get("delivery_date"))
         if d_str:
@@ -2041,6 +2071,8 @@ def find_existing_order(token, delivery_date=None):
     for entry in entries:
         if entry.get("token") != token:
             continue
+        if entry.get("visitor_id") != get_visitor_id():
+            continue
         payload = entry.get("payload") or entry.get("credit_note_payload") or {}
         combined_lines = list(payload.get("Lines") or [])
         if entry.get("credit_note_payload") and payload is not entry.get("credit_note_payload"):
@@ -2117,79 +2149,20 @@ def order_exists_in_manager(customer_name, target_date_str, list_url, api_key, k
     return False
 
 
-def reconcile_submission_status(token, customer_name, target_date_str, list_url, api_key):
-    last_ts = RECENT_SUBMISSIONS.get(token)
-    has_recent_local = bool(last_ts and (time.time() - last_ts) < COOLDOWN_SECONDS)
-    logged_order = find_existing_order(token, delivery_date=target_date_str)
-
-    if not list_url or not api_key:
-        return has_recent_local
-
-    try:
-        exists_remote = order_exists_in_manager(
-            customer_name=customer_name,
-            target_date_str=target_date_str,
-            list_url=list_url,
-            api_key=api_key,
-            known_key=(logged_order or {}).get("manager_key", ""),
-            known_ref=(logged_order or {}).get("reference", ""),
-        )
-    except requests.RequestException:
-        return has_recent_local
-
-    if exists_remote is False:
-        RECENT_SUBMISSIONS.pop(token, None)
-        return False
-
-    if exists_remote is True and not has_recent_local:
-        RECENT_SUBMISSIONS[token] = time.time()
-        return True
-
-    return has_recent_local
+def reconcile_submission_status(
+    token, customer_name, target_date_str, list_url, api_key
+):
+    return find_existing_order(
+        token, delivery_date=target_date_str
+    ) is not None
 
 
-def find_existing_invoice_key(token, delivery_date, base_endpoint="", api_key="", customer_name="", known_ref=""):
-    found_key = None
-    for entry in read_log_entries():
-        if entry.get("token") != token:
-            continue
-        key = entry.get("manager_key")
-        if not key:
-            continue
-        if entry.get("delivery_date") == delivery_date:
-            found_key = key
-        elif found_key is None and known_ref and ((entry.get("payload") or {}).get("Reference") == known_ref):
-            found_key = key
-
-    if found_key:
-        return found_key
-
-    if base_endpoint and api_key:
-        list_url = _resolve_list_url(base_endpoint)
-        try:
-            resp = requests.get(
-                list_url,
-                headers={"X-API-KEY": api_key},
-                params={"skip": 0, "pageSize": 100},
-                timeout=10,
-            )
-            if resp.status_code == 200:
-                rows = _extract_rows_from_payload(resp.json())
-                for row in rows:
-                    row_key = row.get("key") or row.get("Key")
-                    if not row_key:
-                        continue
-                    row_ref = str(row.get("reference") or row.get("Reference") or "").strip()
-                    row_date = _normalize_date_str(row.get("issueDate") or row.get("IssueDate"))
-                    row_cust = str(row.get("customer") or row.get("customerName") or "").strip()
-                    if known_ref and row_ref == str(known_ref).strip():
-                        return row_key
-                    if row_date == delivery_date and customer_name and row_cust == customer_name.strip():
-                        return row_key
-        except Exception:
-            pass
-
-    return None
+def find_existing_invoice_key(
+    token, delivery_date, base_endpoint="", api_key="",
+    customer_name="", known_ref=""
+):
+    order = find_existing_order(token, delivery_date=delivery_date)
+    return (order or {}).get("manager_key")
 
 
 def _extract_sequence_number(raw_val):
@@ -2477,6 +2450,7 @@ def order_page(token):
     if not customer:
         abort(404)
 
+    get_visitor_id()
     is_mobile = detect_mobile_ua()
     use_credit_notes = uses_credit_notes(customer)
     customer_uuid = _resolve_customer_uuid(customer)
@@ -2568,12 +2542,12 @@ def order_page(token):
         )
 
     with LOCK:
-        if token in IN_FLIGHT_TOKENS:
+        if visitor_order_key(token) in IN_FLIGHT_TOKENS:
             return (
                 "<h3>Order Already Processing</h3>"
                 "<p>Your order is already being processed. Please do not submit again.</p>"
             ), 409
-        IN_FLIGHT_TOKENS.add(token)
+        IN_FLIGHT_TOKENS.add(visitor_order_key(token))
 
     try:
         delivery_str = (request.form.get("delivery_date") or "").strip()
@@ -2631,7 +2605,7 @@ def order_page(token):
             if still_in_manager:
                 return (
                     "<h3>Order Already on File</h3>"
-                    "<p>We already have your order on file in Manager for this delivery date. Check the update box if you need to amend it.</p>"
+                    "<p>You already have a simulated order saved for this delivery date. Check the update box if you need to amend it.</p>"
                 ), 409
 
         existing_order = find_existing_order(token, delivery_date=delivery_str) if (invoice_lines and is_amend) else None
@@ -2778,21 +2752,20 @@ def order_page(token):
         total_units = int(sum(line["Qty"] for line in display_lines))
         subtotal = sum(line["Qty"] * line["SalesUnitPrice"] for line in display_lines)
 
-        RECENT_SUBMISSIONS[token] = time.time()
         for k in list(CUSTOMER_USUAL_DAYS_CACHE.keys()):
-            if k.startswith(f"{token}:"):
+            if k.startswith(visitor_cache_prefix(token)):
                 CUSTOMER_USUAL_DAYS_CACHE.pop(k, None)
 
         with open(LOG_PATH, "a") as logf:
             logf.write(json.dumps({
                 "timestamp": now.isoformat(),
                 "token": token,
+                "visitor_id": get_visitor_id(),
                 "business": biz_id,
                 "action": action_taken if invoice_lines else "credit_note_only",
                 "manager_key": manager_key,
                 "credit_note_ref": credit_note_ref or None,
                 "return_units": return_units,
-                "user_agent": request.headers.get("User-Agent", ""),
                 "is_mobile": is_mobile,
                 "customer": customer["name"],
                 "delivery_date": delivery_str,
@@ -2826,7 +2799,7 @@ def order_page(token):
         )
     finally:
         with LOCK:
-            IN_FLIGHT_TOKENS.discard(token)
+            IN_FLIGHT_TOKENS.discard(visitor_order_key(token))
 
 
 
