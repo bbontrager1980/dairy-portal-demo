@@ -126,6 +126,138 @@ SUBMIT_GUARD_SCRIPT = """
     const dateInput = document.getElementById("deliveryDateInput");
     let dateConfirmed = false;
 
+    const errorModal = document.getElementById("submissionErrorModal");
+    const errorTitle = document.getElementById("submissionErrorTitle");
+    const errorMessage = document.getElementById("submissionErrorMessage");
+    const dismissErrorBtn = document.getElementById("dismissSubmissionErrorBtn");
+    const correctModeBtn = document.getElementById("correctSubmissionModeBtn");
+    const amendBox = document.getElementById("isAmendCheckbox");
+
+    let submitting = false;
+    let suggestedMode = null;
+
+    function unlockSubmitButtons() {
+      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+        delete btn.dataset.submitted;
+        btn.disabled = false;
+        if (btn.tagName === "BUTTON") {
+          btn.textContent = "Submit Order";
+        } else {
+          btn.value = "Submit Order";
+        }
+      });
+    }
+
+    function showSubmissionError(title, message, mode = null) {
+      suggestedMode = mode;
+      errorTitle.textContent = title;
+      errorMessage.textContent = message;
+
+      correctModeBtn.style.display =
+        mode === null ? "none" : "inline-block";
+
+      correctModeBtn.textContent =
+        mode === true
+          ? "Update Existing Order"
+          : "Switch to New Order";
+
+      errorModal.classList.add("open");
+      dismissErrorBtn.focus();
+    }
+
+    dismissErrorBtn.addEventListener("click", function () {
+      errorModal.classList.remove("open");
+    });
+
+    document.getElementById("closeSubmissionErrorBtn")
+      .addEventListener("click", function () {
+        dismissErrorBtn.click();
+      });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && errorModal.classList.contains("open")) {
+        dismissErrorBtn.click();
+      }
+    });
+
+    correctModeBtn.addEventListener("click", function () {
+      if (amendBox && suggestedMode !== null) {
+        // Do not dispatch a change event:
+        // that would reload and overwrite edited quantities.
+        amendBox.checked = suggestedMode;
+      }
+      errorModal.classList.remove("open");
+    });
+
+    async function submitOrderAsync() {
+      if (submitting) return;
+      if (!form.reportValidity()) {
+        dateConfirmed = false;
+        return;
+      }
+
+      submitting = true;
+      const formData = new FormData(form);
+      lockSubmitButtons();
+
+      try {
+        const response = await fetch(form.action || window.location.href, {
+          method: "POST",
+          body: formData,
+          credentials: "same-origin"
+        });
+
+        const html = await response.text();
+
+        if (response.ok) {
+          document.open();
+          document.write(html);
+          document.close();
+          return;
+        }
+
+        const parsed = new DOMParser().parseFromString(html, "text/html");
+        const heading = parsed.querySelector("h3");
+        const paragraph = parsed.querySelector("p");
+
+        const title = heading
+          ? heading.textContent
+          : "Order Could Not Be Submitted";
+
+        const message = paragraph
+          ? paragraph.textContent
+          : heading
+            ? heading.textContent
+            : "The server could not complete your request.";
+
+        if (response.status === 409 && title === "Order Already on File") {
+          showSubmissionError(
+            title,
+            "An order already exists for this delivery date. Switch to update mode to amend it using your current quantities.",
+            true
+          );
+        } else if (title === "No Existing Order Found to Edit") {
+          showSubmissionError(
+            title,
+            "There is no existing order for this delivery date. Switch to new order mode to continue.",
+            false
+          );
+        } else {
+          showSubmissionError(title, message);
+        }
+      } catch (err) {
+        showSubmissionError(
+          "Connection Interrupted",
+          "The submission result could not be confirmed. Check View Existing Order before trying again."
+        );
+      } finally {
+        submitting = false;
+        dateConfirmed = false;
+        unlockSubmitButtons();
+      }
+    }
+
+
     function formatOrderDateDisplay(isoStr) {
       if (!isoStr || !/^\\d{4}-\\d{2}-\\d{2}$/.test(isoStr)) {
         return isoStr || "No date selected";
@@ -174,7 +306,8 @@ SUBMIT_GUARD_SCRIPT = """
         return;
       }
 
-      lockSubmitButtons();
+      e.preventDefault();
+      submitOrderAsync();
     });
 
     if (confirmBtn) {
@@ -183,8 +316,7 @@ SUBMIT_GUARD_SCRIPT = """
         if (confirmModal) {
           confirmModal.classList.remove("open");
         }
-        lockSubmitButtons();
-        form.submit();
+        submitOrderAsync();
       });
     }
 
@@ -194,7 +326,10 @@ SUBMIT_GUARD_SCRIPT = """
         if (confirmModal) {
           confirmModal.classList.remove("open");
         }
-        if (dateInput) {
+        const visibleDateTrigger = document.getElementById("customDateTrigger");
+        if (visibleDateTrigger && !visibleDateTrigger.hidden) {
+          visibleDateTrigger.focus();
+        } else if (dateInput) {
           dateInput.focus();
         }
       });
@@ -218,11 +353,11 @@ HTML_FORM = """
   </script>
   <style>
     :root {
-      --bg: #ffffff;
+      --bg: #eef1f5;
       --fg: #18181b;
       --muted: #52525b;
-      --card-bg: #f4f4f5;
-      --border: #d4d4d8;
+      --card-bg: #fafbfc;
+      --border: #d1d5db;
       --input-bg: #ffffff;
       --btn-grad-top: #4b7cf5;
       --btn-grad-mid: #2554d6;
@@ -379,6 +514,234 @@ HTML_FORM = """
       font-size: 14px;
       color: var(--muted);
     }
+
+    .custom-date-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+      padding: 12px;
+      background: transparent;
+      color: var(--fg);
+      border: none;
+      border-radius: 6px;
+      font-size: 15px;
+      cursor: pointer;
+      text-align: left;
+    }
+
+    .custom-date-trigger[hidden],
+    .delivery-calendar[hidden],
+    #deliveryDateInput[hidden] {
+      display: none !important;
+    }
+
+    .delivery-calendar {
+      width: 100%;
+      max-width: 440px;
+      box-sizing: border-box;
+      margin-top: 8px;
+      padding: 14px;
+      background: var(--card-bg);
+      color: var(--fg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      --cal-valid-bg: #dcfce7;
+      --cal-valid-fg: #166534;
+      --cal-expired-bg: #fee2e2;
+      --cal-expired-fg: #991b1b;
+    }
+
+    [data-theme="dark"] .delivery-calendar {
+      --cal-valid-bg: #183b2c;
+      --cal-valid-fg: #86efac;
+      --cal-expired-bg: #45272b;
+      --cal-expired-fg: #fca5a5;
+    }
+
+    .calendar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .calendar-month {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .calendar-nav {
+      width: 36px;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--input-bg);
+      color: var(--fg);
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .calendar-nav:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .calendar-weekday {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 6px 0;
+    }
+
+    .calendar-day {
+      min-width: 0;
+      min-height: 40px;
+      padding: 4px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      font-size: 14px;
+      font-weight: 500;
+      background: transparent;
+      color: var(--muted);
+    }
+
+
+    .calendar-day {
+      position: relative;
+    }
+
+    .calendar-day.has-order::after {
+      content: "";
+      position: absolute;
+      bottom: 4px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #2554d6;
+    }
+
+    [data-theme="dark"] .calendar-day.has-order::after {
+      background: #93c5fd;
+    }
+
+    .calendar-day.has-order.selected::after {
+      background: #ffffff;
+    }
+
+    .calendar-order-swatch {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #2554d6;
+    }
+
+    [data-theme="dark"] .calendar-order-swatch {
+      background: #93c5fd;
+    }
+
+    .calendar-day.eligible {
+      background: var(--cal-valid-bg);
+      color: var(--cal-valid-fg);
+      cursor: pointer;
+    }
+
+    .calendar-day.expired {
+      background: var(--cal-expired-bg);
+      color: var(--cal-expired-fg);
+    }
+
+    .calendar-day.past {
+      opacity: 0.45;
+    }
+
+    .calendar-day.today {
+      background: #64748b;
+      color: #ffffff;
+    }
+
+    .calendar-day.selected {
+      background: #2554d6;
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .calendar-day.eligible:hover {
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
+    }
+
+    .calendar-day:disabled {
+      cursor: not-allowed;
+    }
+
+    .calendar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 12px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .calendar-legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .calendar-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 3px;
+    }
+
+    .calendar-earliest {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .calendar-earliest strong {
+      display: block;
+      color: var(--fg);
+      font-size: 14px;
+      margin-top: 4px;
+    }
+
+    .calendar-nav:focus-visible,
+    .calendar-day:focus-visible,
+    .custom-date-trigger:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 480px) {
+      .delivery-calendar {
+        max-width: none;
+        padding: 10px;
+      }
+
+      .calendar-day {
+        min-height: 42px;
+      }
+    }
+
     .cutoff-hint {
       font-size: 13px;
       color: var(--muted);
@@ -542,6 +905,70 @@ HTML_FORM = """
       overflow-y: auto;
     }
     .modal-box h3 { margin-top: 0; }
+
+    #existingOrderModal .modal-box {
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      max-height: 85vh;
+      max-height: 85dvh;
+      overflow: hidden;
+    }
+
+    .existing-order-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .existing-order-header h3 {
+      margin: 0;
+    }
+
+    #existingOrderBody {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overflow-x: auto;
+      overscroll-behavior: contain;
+      padding: 12px 0;
+    }
+
+    #existingOrderModal .modal-actions {
+      flex-shrink: 0;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+      margin-top: 0;
+      flex-wrap: wrap;
+    }
+
+
+    .modal-close-btn {
+      background: transparent;
+      color: inherit;
+      border: none;
+      border-radius: 6px;
+      font-size: 26px;
+      line-height: 1;
+      width: 36px;
+      height: 36px;
+      flex-shrink: 0;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+    .modal-close-btn:hover {
+      background: var(--card-bg);
+      opacity: 1;
+    }
+    .modal-close-btn:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
+    }
+
     .modal-check {
       display: flex;
       align-items: center;
@@ -569,7 +996,14 @@ HTML_FORM = """
 
   <div id="existingOrderModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="existingOrderTitle">
     <div class="modal-box">
-      <h3 id="existingOrderTitle">Existing Order</h3>
+      <div class="existing-order-header">
+        <h3 id="existingOrderTitle">Existing Order</h3>
+        <button type="button"
+                id="closeExistingOrderX"
+                class="modal-close-btn"
+                aria-label="Close existing order"
+                title="Close">&times;</button>
+      </div>
       <div id="existingOrderBody">Looking up existing order...</div>
       <div class="modal-actions">
         <button type="button" class="secondary-btn" id="loadIntoFormBtn" style="display:none;">Load Quantities Into Form</button>
@@ -601,6 +1035,41 @@ HTML_FORM = """
       </div>
     </div>
 
+
+  <div id="submissionErrorModal"
+       class="modal-backdrop"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="submissionErrorTitle">
+    <div class="modal-box">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;">
+        <h3 id="submissionErrorTitle">Order Submission</h3>
+        <button type="button"
+                id="closeSubmissionErrorBtn"
+                class="modal-close-btn"
+                aria-label="Close popup"
+                title="Close">
+          &times;
+        </button>
+      </div>
+      <p id="submissionErrorMessage"></p>
+      <p>Your entered quantities have been preserved.</p>
+      <div class="modal-actions">
+        <button type="button"
+                class="secondary-btn"
+                id="dismissSubmissionErrorBtn">
+          Keep Editing
+        </button>
+        <button type="button"
+                class="submit-btn"
+                id="correctSubmissionModeBtn"
+                style="display:none;">
+          Update Existing Order
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div class="top-bar">
     <h2>Wholesale Dairy Order Portal (Demo)</h2>
     <button type="button" class="theme-btn" id="themeToggleBtn">Dark Mode</button>
@@ -620,11 +1089,78 @@ HTML_FORM = """
 
   <form method="post" id="orderForm">
     <div class="field-group">
-      <label class="field-label" for="deliveryDateInput">Delivery Date</label>
+      <label class="field-label" id="deliveryDateFieldLabel" for="deliveryDateInput">Delivery Date</label>
       <div class="date-click-instruction">Click the date box below if you need to change dates.</div>
+
       <div class="date-selector-box" id="dateSelectorBox">
-        <input type="date" id="deliveryDateInput" name="delivery_date" value="{{ default_date }}" min="{{ min_date }}" required>
-        <span class="date-box-chevron" aria-hidden="true">&#9662;</span>
+        <input type="date"
+               id="deliveryDateInput"
+               name="delivery_date"
+               value="{{ default_date }}"
+               min="{{ min_date }}"
+               required>
+
+        <button type="button"
+                id="customDateTrigger"
+                class="custom-date-trigger"
+                aria-expanded="false"
+                aria-controls="deliveryCalendar"
+                hidden>
+          <span id="customDateLabel"></span>
+          <span id="calendarChevron" aria-hidden="true">&#9662;</span>
+        </button>
+      </div>
+
+      <div id="deliveryCalendar"
+           class="delivery-calendar"
+           aria-label="Delivery date calendar"
+           hidden>
+
+        <div class="calendar-header">
+          <button type="button"
+                  id="calendarPrev"
+                  class="calendar-nav"
+                  aria-label="Previous month">&#8249;</button>
+
+          <span id="calendarMonth"
+                class="calendar-month"
+                aria-live="polite"></span>
+
+          <button type="button"
+                  id="calendarNext"
+                  class="calendar-nav"
+                  aria-label="Next month">&#8250;</button>
+        </div>
+
+        <div class="calendar-grid" id="calendarGrid"></div>
+
+        <div class="calendar-legend">
+          <span class="calendar-legend-item">
+            <span class="calendar-swatch" style="background:#64748b"></span>
+            Today
+          </span>
+          <span class="calendar-legend-item">
+            <span class="calendar-swatch" style="background:var(--cal-expired-bg)"></span>
+            Cutoff passed
+          </span>
+          <span class="calendar-legend-item">
+            <span class="calendar-swatch" style="background:var(--cal-valid-bg)"></span>
+            Eligible
+          </span>
+          <span class="calendar-legend-item">
+            <span class="calendar-swatch" style="background:#2554d6"></span>
+            Selected
+          </span>
+          <span class="calendar-legend-item">
+            <span class="calendar-order-swatch"></span>
+            Existing order
+          </span>
+        </div>
+
+        <div class="calendar-earliest">
+          Earliest eligible delivery date
+          <strong id="calendarEarliest"></strong>
+        </div>
       </div>
 
       {% if usual_delivery_options %}
@@ -863,7 +1399,7 @@ HTML_FORM = """
 
         if (ord.delivery_date) {
           dateInput.value = ord.delivery_date;
-          updateCutoffHint();
+          dateInput.dispatchEvent(new Event("change", { bubbles: true }));
         }
       }
 
@@ -872,13 +1408,263 @@ HTML_FORM = """
       updateCutoffHint();
       dateInput.addEventListener("change", updateCutoffHint);
 
-      dateBox.addEventListener("click", function () {
-        if (typeof dateInput.showPicker === "function") {
-          dateInput.showPicker();
+
+      const calendar = document.getElementById("deliveryCalendar");
+      const existingOrderDates = new Set(
+        {{ existing_order_dates | tojson }}
+      );
+
+      const calendarTrigger = document.getElementById("customDateTrigger");
+      const calendarLabel = document.getElementById("customDateLabel");
+      const calendarGrid = document.getElementById("calendarGrid");
+      const calendarMonth = document.getElementById("calendarMonth");
+      const calendarPrev = document.getElementById("calendarPrev");
+      const calendarNext = document.getElementById("calendarNext");
+      const calendarEarliest = document.getElementById("calendarEarliest");
+      const calendarChevron = document.getElementById("calendarChevron");
+
+      function calendarIso(dt) {
+        return dt.getFullYear() + "-" +
+          String(dt.getMonth() + 1).padStart(2, "0") + "-" +
+          String(dt.getDate()).padStart(2, "0");
+      }
+
+      function calendarDate(iso) {
+        const parts = iso.split("-").map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2], 12);
+      }
+
+      function calendarEasternNow() {
+        const parts = new Intl.DateTimeFormat("en-US", {
+          timeZone: "America/New_York",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hourCycle: "h23"
+        }).formatToParts(new Date());
+
+        const values = {};
+        parts.forEach(function (part) {
+          values[part.type] = part.value;
+        });
+
+        return {
+          date: values.year + "-" + values.month + "-" + values.day,
+          minutes: Number(values.hour) * 60 + Number(values.minute)
+        };
+      }
+
+      function calendarIsEligible(iso, now) {
+        if (iso <= now.date || iso < dateInput.min) return false;
+
+        const cutoff = getPriorWeekdaysCutoff(iso);
+        const cutoffDate = calendarIso(cutoff);
+
+        return now.date < cutoffDate ||
+          (now.date === cutoffDate &&
+           now.minutes < cutoffHour * 60 + cutoffMinute);
+      }
+
+      let visibleMonth = calendarDate(
+        dateInput.value || dateInput.min
+      );
+      visibleMonth.setDate(1);
+
+      function syncCalendarLabel() {
+        calendarLabel.textContent = dateInput.value
+          ? calendarDate(dateInput.value).toLocaleDateString("en-US", {
+              month: "2-digit",
+              day: "2-digit",
+              year: "numeric"
+            })
+          : "Select delivery date";
+      }
+
+      function renderDeliveryCalendar() {
+        const now = calendarEasternNow();
+        const y = visibleMonth.getFullYear();
+        const m = visibleMonth.getMonth();
+
+        calendarMonth.textContent = visibleMonth.toLocaleDateString("en-US", {
+          month: "long",
+          year: "numeric"
+        });
+
+        calendarGrid.replaceChildren();
+
+        ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].forEach(function (day) {
+          const label = document.createElement("span");
+          label.className = "calendar-weekday";
+          label.textContent = day;
+          calendarGrid.appendChild(label);
+        });
+
+        const first = new Date(y, m, 1).getDay();
+        const total = new Date(y, m + 1, 0).getDate();
+
+        for (let i = 0; i < first; i++) {
+          calendarGrid.appendChild(document.createElement("span"));
+        }
+
+        for (let day = 1; day <= total; day++) {
+          const dt = new Date(y, m, day, 12);
+          const iso = calendarIso(dt);
+          const eligible = calendarIsEligible(iso, now);
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "calendar-day";
+          btn.textContent = day;
+          btn.disabled = !eligible;
+
+          const hasExistingOrder = existingOrderDates.has(iso);
+
+          if (hasExistingOrder) {
+            btn.classList.add("has-order");
+          }
+
+
+          if (iso === now.date) {
+            btn.classList.add("today");
+          } else if (iso < now.date) {
+            btn.classList.add("past");
+          } else if (eligible) {
+            btn.classList.add("eligible");
+          } else {
+            btn.classList.add("expired");
+          }
+
+          if (iso === dateInput.value && eligible) {
+            btn.classList.add("selected");
+          }
+
+          btn.setAttribute(
+            "aria-pressed",
+            String(iso === dateInput.value)
+          );
+
+          const readable = dt.toLocaleDateString("en-US", {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric"
+          });
+
+          btn.setAttribute(
+            "aria-label",
+            readable +
+            (eligible ? ", eligible" : ", unavailable") +
+            (hasExistingOrder ? ", existing order on file" : "")
+          );
+
+          btn.title = readable +
+            (eligible ? "" : " - Ordering unavailable") +
+            (hasExistingOrder ? " - Existing order on file" : "");
+
+          btn.addEventListener("click", function () {
+            if (!calendarIsEligible(iso, calendarEasternNow())) {
+              renderDeliveryCalendar();
+              return;
+            }
+
+            dateInput.value = iso;
+            dateInput.dispatchEvent(
+              new Event("change", { bubbles: true })
+            );
+
+            closeDeliveryCalendar(true);
+          });
+
+          calendarGrid.appendChild(btn);
+        }
+
+        calendarPrev.disabled =
+          calendarIso(visibleMonth).slice(0, 7) <= now.date.slice(0, 7);
+
+        let earliest = calendarDate(dateInput.min);
+
+        for (let i = 0; i < 60; i++) {
+          if (calendarIsEligible(calendarIso(earliest), now)) break;
+          earliest.setDate(earliest.getDate() + 1);
+        }
+
+        calendarEarliest.textContent = earliest.toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+          year: "numeric"
+        });
+      }
+
+      function closeDeliveryCalendar(restoreFocus) {
+        calendar.hidden = true;
+        calendarTrigger.setAttribute("aria-expanded", "false");
+        calendarChevron.textContent = "\u25BE";
+
+        if (restoreFocus) calendarTrigger.focus();
+      }
+
+      function openDeliveryCalendar() {
+        visibleMonth = calendarDate(dateInput.value || dateInput.min);
+        visibleMonth.setDate(1);
+
+        renderDeliveryCalendar();
+        calendar.hidden = false;
+        calendarTrigger.setAttribute("aria-expanded", "true");
+        calendarChevron.textContent = "\u25B4";
+      }
+
+      calendarTrigger.addEventListener("click", function () {
+        if (calendar.hidden) {
+          openDeliveryCalendar();
         } else {
-          dateInput.focus();
+          closeDeliveryCalendar(false);
         }
       });
+
+      calendarPrev.addEventListener("click", function () {
+        visibleMonth.setMonth(visibleMonth.getMonth() - 1);
+        renderDeliveryCalendar();
+      });
+
+      calendarNext.addEventListener("click", function () {
+        visibleMonth.setMonth(visibleMonth.getMonth() + 1);
+        renderDeliveryCalendar();
+      });
+
+      dateInput.addEventListener("change", function () {
+        syncCalendarLabel();
+        if (!calendar.hidden) renderDeliveryCalendar();
+      });
+
+      document.addEventListener("click", function (e) {
+        if (!calendar.hidden &&
+            !calendar.contains(e.target) &&
+            !dateBox.contains(e.target)) {
+          closeDeliveryCalendar(false);
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !calendar.hidden) {
+          closeDeliveryCalendar(true);
+        }
+      });
+
+      // Keep the original input for form submission.
+      // Only hide it after the custom calendar initializes.
+      syncCalendarLabel();
+      renderDeliveryCalendar();
+
+      dateInput.hidden = true;
+      calendarTrigger.hidden = false;
+
+      document.getElementById("deliveryDateFieldLabel")
+        .setAttribute("for", "customDateTrigger");
+
 
       if (toggleReturnsBtn && returnsPanel) {
         toggleReturnsBtn.addEventListener("click", showReturnsView);
@@ -961,6 +1747,8 @@ HTML_FORM = """
         loadIntoFormBtn.style.display = "none";
         existingOrderBody.innerHTML = "<p>Looking up existing order...</p>";
         existingModal.classList.add("open");
+        existingOrderBody.scrollTop = 0;
+        existingOrderBody.scrollLeft = 0;
 
         const params = new URLSearchParams();
         if (dateInput.value) {
@@ -971,10 +1759,66 @@ HTML_FORM = """
           const resp = await fetch("/order/" + encodeURIComponent(token) + "/existing?" + params.toString());
           const data = await resp.json();
           if (!data.found || !data.order) {
-            existingOrderBody.innerHTML = "<p>" + (data.message || "No existing order found for this account.") + "</p>";
+            const selectedDate = dateInput.value;
+            const formattedDate = selectedDate
+              ? new Date(selectedDate + "T12:00:00").toLocaleDateString("en-US", {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric"
+                })
+              : "the selected delivery date";
+
+            existingOrderBody.textContent =
+              "No existing order was found for " + formattedDate +
+              ". You can close this window and submit a new order.";
             return;
           }
           const ord = data.order;
+          function formatPreviewDate(value) {
+            if (!value) return "Unavailable";
+            const dt = new Date(value + "T12:00:00");
+            if (Number.isNaN(dt.getTime())) return value;
+
+            const label = dt.toLocaleDateString("en-US", {
+              weekday: "short",
+              month: "short",
+              day: "numeric",
+              year: "numeric"
+            });
+
+            const numeric = dt.toLocaleDateString("en-US", {
+              month: "2-digit",
+              day: "2-digit",
+              year: "numeric"
+            });
+
+            return label + " (" + numeric + ")";
+          }
+
+          function formatPreviewTimestamp(value) {
+            if (!value) return "Unavailable";
+            const dt = new Date(value);
+            if (Number.isNaN(dt.getTime())) return value;
+
+            const date = dt.toLocaleDateString("en-US", {
+              timeZone: "America/New_York",
+              month: "short",
+              day: "numeric",
+              year: "numeric"
+            });
+
+            const time = dt.toLocaleTimeString("en-US", {
+              timeZone: "America/New_York",
+              hour: "numeric",
+              minute: "2-digit",
+              hour12: true,
+              timeZoneName: "short"
+            });
+
+            return date + " at " + time;
+          }
+
           latestFetchedOrder = ord;
           const money = new Intl.NumberFormat("en-US", {
             style: "currency",
@@ -1020,8 +1864,8 @@ HTML_FORM = """
 
           existingOrderBody.innerHTML =
             "<p><strong>Invoice #:</strong> " + escapeHtml(ord.reference) + "</p>" +
-            "<p><strong>Delivery Date:</strong> " + escapeHtml(ord.delivery_date) + "</p>" +
-            "<p><strong>Logged:</strong> " + escapeHtml(ord.timestamp) + "</p>" +
+            "<p><strong>Delivery Date:</strong> " + escapeHtml(formatPreviewDate(ord.delivery_date)) + "</p>" +
+            "<p><strong>Submitted At:</strong> " + escapeHtml(formatPreviewTimestamp(ord.timestamp)) + "</p>" +
 
             "<p><strong>Ordered Units:</strong> " + orderedUnits +
             " &nbsp; | &nbsp; <strong>Returned Units:</strong> " + returnedUnits +
@@ -1054,80 +1898,23 @@ HTML_FORM = """
 
       closeExistingBtn.addEventListener("click", function () {
         existingModal.classList.remove("open");
+        viewExistingBtn.focus();
+      });
+
+      document.getElementById("closeExistingOrderX")
+        .addEventListener("click", function () {
+          closeExistingBtn.click();
+        });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" &&
+            existingModal.classList.contains("open")) {
+          closeExistingBtn.click();
+        }
       });
     })();
   </script>
   """ + SUBMIT_GUARD_SCRIPT + """
-  <script>
-    (function () {
-      const inp = document.getElementById("deliveryDateInput");
-      if (!inp) return;
-
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-
-      function addDays(base, days) {
-        const d = new Date(base);
-        d.setDate(d.getDate() + days);
-        return d;
-      }
-
-      function toIsoDate(d) {
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        const day = String(d.getDate()).padStart(2, "0");
-        return y + "-" + m + "-" + day;
-      }
-
-      function toShortLabel(d) {
-        return d.toLocaleDateString("en-US", {
-          weekday: "short",
-          month: "short",
-          day: "numeric"
-        });
-      }
-
-      const offsets = [14, 21, 28];
-      const defaultIso = toIsoDate(addDays(today, offsets[0]));
-      inp.min = defaultIso;
-      inp.value = defaultIso;
-
-      // Add quick-select pills for the 3 demo order dates right under the input
-      const row = document.createElement("div");
-      row.id = "demoDateChips";
-      row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;";
-
-      function syncActive() {
-        row.querySelectorAll("button").forEach(function (btn) {
-          const active = btn.dataset.iso === inp.value;
-          btn.style.background = active ? "#2554d6" : "transparent";
-          btn.style.color = active ? "#ffffff" : "inherit";
-          btn.style.borderColor = active ? "#13318c" : "#a1a1aa";
-        });
-      }
-
-      offsets.forEach(function (offset) {
-        const dt = addDays(today, offset);
-        const iso = toIsoDate(dt);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.dataset.iso = iso;
-        btn.textContent = toShortLabel(dt);
-        btn.style.cssText = "padding:5px 10px;font-size:12px;font-weight:600;border-radius:999px;border:1px solid #a1a1aa;background:transparent;cursor:pointer;";
-        btn.addEventListener("click", function () {
-          inp.value = iso;
-          inp.dispatchEvent(new Event("change", { bubbles: true }));
-          syncActive();
-        });
-        row.appendChild(btn);
-      });
-
-      inp.insertAdjacentElement("afterend", row);
-      inp.addEventListener("change", syncActive);
-      syncActive();
-      inp.dispatchEvent(new Event("change", { bubbles: true }));
-    })();
-  </script>
 </body>
 </html>
 """
@@ -1152,11 +1939,11 @@ HTML_CONFIRMATION = """
   </script>
   <style>
     :root {
-      --bg: #ffffff;
+      --bg: #eef1f5;
       --fg: #18181b;
       --muted: #52525b;
-      --card-bg: #f4f4f5;
-      --border: #d4d4d8;
+      --card-bg: #fafbfc;
+      --border: #d1d5db;
       --accent: #2554d6;
       --btn-grad-top: #4b7cf5;
       --btn-grad-mid: #2554d6;
@@ -1393,7 +2180,7 @@ HTML_CONFIRMATION = """
     </div>
     <div class="quick-stats">
       <div>
-        <div class="quick-stat-label">Items</div>
+        <div class="quick-stat-label">Line Items</div>
         <div class="quick-stat-value">{{ lines|length }}</div>
       </div>
       <div>
@@ -1431,7 +2218,7 @@ HTML_CONFIRMATION = """
     <div class="summary-box">
       <p><strong>Account:</strong> {{ customer_name }}</p>
       <p><strong>Order Status:</strong> {{ status_label }}</p>
-      <p><strong>Delivery Date:</strong> {{ delivery_date }}</p>
+      <p><strong>Delivery Date:</strong> {{ delivery_date|us_date }}</p>
       <p><strong>Reference:</strong> {{ reference }}</p>
       {% if credit_note_ref %}
         <p><strong>Credit Note #:</strong> {{ credit_note_ref }} ({{ credit_note_units }} return units)</p>
@@ -2023,36 +2810,46 @@ def get_customer_usual_weekdays(token, customer, list_url="", api_key=""):
         CUSTOMER_USUAL_DAYS_CACHE[cache_key] = (time.time(), inferred_local)
     return inferred_local
 def get_usual_delivery_options(token, customer, now_cutoff_tz, list_url="", api_key="", count=2):
-    weekdays = get_customer_usual_weekdays(token, customer, list_url=list_url, api_key=api_key)
+    now_cutoff_tz = now_cutoff_tz.astimezone(CUTOFF_TZ)
+
+    weekdays = get_customer_usual_weekdays(
+        token, customer, list_url=list_url, api_key=api_key
+    )
+
     if not weekdays:
         return []
+
     options = []
-    for offset in range(1, 15):
-        cand_day = now_cutoff_tz.date() + timedelta(days=offset)
-        if cand_day.weekday() in weekdays:
-            options.append({
-                "date": cand_day.strftime("%Y-%m-%d"),
-                "day_name": cand_day.strftime("%A"),
-            })
-            if len(options) >= count:
-                return options
-    scan_day = now_cutoff_tz.date() + timedelta(days=1)
-    for _ in range(60):
-        d_str = scan_day.strftime("%Y-%m-%d")
-        if scan_day.weekday() in weekdays and not any(o["date"] == d_str for o in options):
-            options.append({
-                "date": d_str,
-                "day_name": scan_day.strftime("%A"),
-            })
-            if len(options) >= count:
-                break
-        scan_day += timedelta(days=1)
+
+    for offset in range(1, 61):
+        candidate = now_cutoff_tz.date() + timedelta(days=offset)
+
+        if candidate.weekday() not in weekdays:
+            continue
+
+        if now_cutoff_tz >= get_cutoff_datetime(candidate):
+            continue
+
+        options.append({
+            "date": candidate.strftime("%Y-%m-%d"),
+            "day_name": candidate.strftime("%A"),
+        })
+
+        if len(options) >= count:
+            break
+
     return options
+
 
 def get_earliest_valid_delivery_date(now_local):
     now_cutoff_tz = now_local.astimezone(CUTOFF_TZ)
     candidate = now_cutoff_tz.date() + timedelta(days=1)
+
+    while now_cutoff_tz >= get_cutoff_datetime(candidate):
+        candidate += timedelta(days=1)
+
     return candidate.strftime("%Y-%m-%d")
+
 
 def get_next_valid_delivery_date(now_local, token=None, customer=None, list_url="", api_key="", usual_options=None):
     if usual_options:
@@ -2131,6 +2928,18 @@ def read_log_entries():
             except json.JSONDecodeError:
                 continue
     return entries
+
+
+def get_existing_order_dates(token):
+    visitor_id = get_visitor_id()
+
+    return sorted({
+        entry["delivery_date"]
+        for entry in read_log_entries()
+        if entry.get("token") == token
+        and entry.get("visitor_id") == visitor_id
+        and entry.get("delivery_date")
+    })
 
 
 def find_existing_order(token, delivery_date=None):
@@ -2607,6 +3416,7 @@ def order_page(token):
             contact_name=CONTACT_NAME,
             contact_phone=CONTACT_PHONE,
             usual_delivery_options=usual_options,
+            existing_order_dates=get_existing_order_dates(token),
             has_monday_order=(0 in get_customer_usual_weekdays(token, customer, list_url=list_endpoint, api_key=api_key)),
         )
 
@@ -2859,7 +3669,7 @@ def order_page(token):
             reference=reference or "N/A (Credit Note Only)",
             credit_note_ref=credit_note_ref,
             credit_note_units=return_units,
-            submitted_at=now.strftime("%Y-%m-%d %I:%M %p %Z"),
+            submitted_at=now.strftime("%m/%d/%Y %I:%M %p %Z"),
             cutoff_str=cutoff_str,
             total_units=total_units,
             lines=display_lines,
