@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wholesale Order Management | Brandon Bontrager</title>
+
+  <meta name="description" content="An independently initiated, AI-assisted software implementation addressing real wholesale ordering and delivery operations challenges.">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Wholesale Order Management | Software Implementation Portfolio">
+  <meta property="og:description" content="From manual ordering to a functional digital workflow. Explore the project, technical implementation, and interactive demo.">
+  <meta property="og:url" content="https://dairy-portal-demo.fly.dev/">
+  <meta property="og:image" content="https://dairy-portal-demo.fly.dev/static/portfolio-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:alt" content="Wholesale Order Management Portal - Brandon Bontrager Project Portfolio">
+  <meta property="og:site_name" content="Brandon Bontrager Portfolio">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Wholesale Order Management | Software Implementation Portfolio">
+  <meta name="twitter:description" content="Real operational problems. Practical digital solutions. Explore the interactive project demo.">
+  <meta name="twitter:image" content="https://dairy-portal-demo.fly.dev/static/portfolio-preview.png">
+
+  <meta name="theme-color" content="#0b1120">
+
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1120;
+      --surface: #111b2e;
+      --border: #263449;
+      --fg: #f1f5f9;
+      --muted: #a8b6ca;
+      --accent: #93c5fd;
+      --blue: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont,
+                   "Segoe UI", sans-serif;
+      line-height: 1.65;
+    }
+
+    a { color: var(--accent); }
+
+    .container {
+      width: min(1100px, calc(100% - 48px));
+      margin: 0 auto;
+    }
+
+    nav {
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      min-height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .nav-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 14px;
+    }
+
+    .hero {
+      padding: 88px 0 64px;
+      background: radial-gradient(
+        ellipse at 85% 0%,
+        #172e52 0%,
+        transparent 60%
+      );
+    }
+
+    .eyebrow {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+    }
+
+    h1 {
+      max-width: 850px;
+      font-size: clamp(38px, 6vw, 68px);
+      letter-spacing: -0.045em;
+      line-height: 1.1;
+      margin: 20px 0 24px;
+    }
+
+    h2 {
+      font-size: clamp(26px, 4vw, 36px);
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin: 0 0 22px;
+    }
+
+    h3 {
+      font-size: 18px;
+      line-height: 1.4;
+      margin: 0 0 10px;
+    }
+
+    p { color: var(--muted); }
+
+    .lead {
+      max-width: 740px;
+      font-size: clamp(17px, 2.5vw, 21px);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 30px;
+    }
+
+    .button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 14px 22px;
+      border-radius: 8px;
+      font-weight: 650;
+      font-size: 15px;
+      text-decoration: none;
+      transition: background 150ms, border-color 150ms;
+    }
+
+    .primary {
+      background: var(--blue);
+      color: white;
+      border: 1px solid var(--blue);
+    }
+
+    .primary:hover { background: #1d4ed8; }
+
+    .secondary {
+      border: 1px solid #475569;
+      color: var(--fg);
+    }
+
+    .secondary:hover { background: var(--surface); }
+
+    a:focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 4px;
+    }
+
+    .demo-note {
+      font-size: 13px;
+      margin-top: 18px;
+    }
+
+    .highlights {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      padding: 28px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .highlight strong {
+      display: block;
+      font-size: 19px;
+      margin-bottom: 4px;
+    }
+
+    .highlight span {
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    section { padding: 64px 0; }
+
+    .section-intro {
+      max-width: 780px;
+      margin-bottom: 28px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      padding: 26px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+
+    .card p {
+      font-size: 15px;
+      margin: 0;
+    }
+
+    .number {
+      color: var(--accent);
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+
+    .section-divider {
+      border-top: 1px solid var(--border);
+    }
+
+    .stack {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 24px;
+    }
+
+    .tech {
+      padding: 8px 15px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      font-size: 14px;
+    }
+
+    .contributions {
+      padding-left: 22px;
+      color: var(--muted);
+    }
+
+    .contributions li {
+      padding: 5px 0;
+    }
+
+    .callout {
+      padding: 30px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .callout p { margin-bottom: 0; }
+
+    footer {
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        width: calc(100% - 32px);
+      }
+
+      .hero { padding: 48px 0 36px; }
+
+      section { padding: 40px 0; }
+
+      .grid, .highlights {
+        grid-template-columns: 1fr;
+      }
+
+      .highlights { gap: 18px; }
+
+      .actions { flex-direction: column; }
+
+      .button { width: 100%; }
+
+      .card, .callout { padding: 20px; }
+
+      .brand { font-size: 13px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .button { transition: none; }
+    }
+  </style>
+</head>
+
+<body>
+
+<nav aria-label="Main navigation">
+  <div class="container nav-inner">
+    <span class="brand">BRANDON BONTRAGER / PORTFOLIO</span>
+    <a class="nav-link"
+       href="https://github.com/bbontrager1980/dairy-portal-demo">
+      GitHub &#8599;
+    </a>
+  </div>
+</nav>
+
+<main>
+
+  <header class="hero">
+    <div class="container">
+
+      <div class="eyebrow">
+        Software Implementation / Case Study
+      </div>
+
+      <h1>Wholesale Order Management Portal</h1>
+
+      <p class="lead">
+        Transforming manual customer ordering into a streamlined,
+        self-service digital workflow built around real operational needs.
+      </p>
+
+      <div class="actions">
+        <a class="button primary"
+           href="/order/tok_demo_valley_market">
+          Launch Interactive Demo &#8599;
+        </a>
+
+        <a class="button secondary"
+           href="https://github.com/bbontrager1980/dairy-portal-demo">
+          View Source Code &#8599;
+        </a>
+      </div>
+
+      <p class="demo-note">
+        Interactive sandbox. Simulated orders. No account required.
+      </p>
+
+    </div>
+  </header>
+
+  <div class="container">
+
+    <div class="highlights">
+      <div class="highlight">
+        <strong>Real-world implementation</strong>
+        <span>Originated from active delivery operations.</span>
+      </div>
+
+      <div class="highlight">
+        <strong>End-to-end workflow</strong>
+        <span>Ordering, amendments, returns and validation.</span>
+      </div>
+
+      <div class="highlight">
+        <strong>Cross-device testing</strong>
+        <span>Desktop and mobile workflow verification.</span>
+      </div>
+    </div>
+
+    <section>
+      <div class="eyebrow">01 / Business context</div>
+      <h2>From operational problem to working solution.</h2>
+
+      <div class="grid">
+        <article class="card">
+          <h3>The problem</h3>
+          <p>
+            Manual phone and text ordering created opportunities
+            for missed submissions, order-entry errors and
+            repetitive communication between customers,
+            delivery drivers and operations staff.
+          </p>
+        </article>
+
+        <article class="card">
+          <h3>The solution</h3>
+          <p>
+            A customer-facing ordering portal designed to
+            centralize submissions, enforce ordering deadlines,
+            support amendments and connect customer orders
+            with existing business management workflows.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section-divider">
+      <div class="eyebrow">02 / Application capabilities</div>
+      <h2>Designed around the complete ordering workflow.</h2>
+
+      <div class="grid">
+
+        <article class="card">
+          <div class="number">01</div>
+          <h3>Order management</h3>
+          <p>
+            Product selection, quantity entry, existing order
+            retrieval, amendments, returns and itemized
+            financial summaries.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="number">02</div>
+          <h3>Business rule enforcement</h3>
+          <p>
+            Server-side ordering deadlines, a cutoff-aware
+            delivery calendar and indicators for dates
+            with existing orders.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="number">03</div>
+          <h3>Workflow safeguards</h3>
+          <p>
+            Duplicate-submission protection, explicit order
+            confirmation and error recovery that preserves
+            entered quantities.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="number">04</div>
+          <h3>Responsive user experience</h3>
+          <p>
+            Desktop and mobile layouts, light and dark themes,
+            keyboard navigation and printable order confirmations.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="number">05</div>
+          <h3>Business system integration</h3>
+          <p>
+            REST API integration designed to connect customer
+            submissions with business management software.
+            The public demo simulates this integration.
+          </p>
+        </article>
+
+        <article class="card">
+          <div class="number">06</div>
+          <h3>Isolated demonstration environment</h3>
+          <p>
+            Synthetic customer and product information,
+            visitor-specific order histories and no access
+            to production customer records.
+          </p>
+        </article>
+
+      </div>
+    </section>
+
+    <section class="section-divider">
+      <div class="eyebrow">03 / Project ownership</div>
+      <h2>Independent initiative. AI-assisted implementation.</h2>
+
+      <p class="section-intro">
+        I independently initiated this project after identifying
+        recurring problems in commercial delivery operations.
+        I used AI development tools to assist with planning,
+        code generation, troubleshooting and implementation.
+        The resulting application is a functional ordering
+        platform, not an AI-powered ordering system.
+      </p>
+
+      <h3>My contributions</h3>
+
+      <ul class="contributions">
+        <li>Identified operational inefficiencies and customer needs.</li>
+        <li>Defined application requirements and ordering workflows.</li>
+        <li>Directed AI-assisted development and iterative refinement.</li>
+        <li>Identified defects and validated corrective changes.</li>
+        <li>Performed functional, regression and cross-device testing.</li>
+        <li>Managed application packaging and cloud deployment.</li>
+        <li>Prepared a separate public demonstration environment.</li>
+      </ul>
+
+      <h3>Technology stack</h3>
+
+      <div class="stack">
+        <span class="tech">Python</span>
+        <span class="tech">Flask</span>
+        <span class="tech">HTML</span>
+        <span class="tech">CSS</span>
+        <span class="tech">JavaScript</span>
+        <span class="tech">REST API</span>
+        <span class="tech">Docker</span>
+        <span class="tech">Fly.io</span>
+        <span class="tech">Git / GitHub</span>
+      </div>
+    </section>
+
+    <section class="section-divider">
+      <div class="eyebrow">04 / Demonstration</div>
+      <h2>Experience the workflow firsthand.</h2>
+
+      <p>
+        Select a delivery date, enter product quantities,
+        submit a simulated order, retrieve it and make an
+        amendment. Explore the same core workflow across
+        desktop and mobile devices.
+      </p>
+
+      <div class="callout">
+        <h3>About the public demo</h3>
+        <p>
+          This environment uses simulated accounts, products,
+          pricing and submissions. No real orders are placed,
+          and no production customer records or live business
+          credentials are accessed.
+        </p>
+      </div>
+
+      <div class="actions">
+        <a class="button primary"
+           href="/order/tok_demo_valley_market">
+          Launch Interactive Demo &#8599;
+        </a>
+
+        <a class="button secondary"
+           href="https://github.com/bbontrager1980/dairy-portal-demo">
+          Explore GitHub Repository &#8599;
+        </a>
+      </div>
+    </section>
+
+  </div>
+
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>Brandon Bontrager / Independent Project Portfolio</span>
+    <span>AI-assisted development. Real operational problem-solving.</span>
+  </div>
+</footer>
+
+</body>
+</html>

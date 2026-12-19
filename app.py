@@ -3353,6 +3353,12 @@ def _resolve_customer_uuid(customer):
 # ---------------------------------------------------------------------------
 # Flask Route Handler
 # ---------------------------------------------------------------------------
+@app.route("/", methods=["GET"])
+def portfolio_home():
+    from flask import render_template
+    return render_template("portfolio.html")
+
+
 @app.route("/order/<token>/existing", methods=["GET"])
 def existing_order_api(token):
     if token not in CONFIG["customers"]:
