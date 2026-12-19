@@ -1,0 +1,106 @@
+{
+  "manager_url": "http://127.0.0.1:7255/mock-api/sales-invoice-form",
+  "api_key": "DEMO-ONLY-NO-KEY",
+  "customers": {
+    "tok_demo_valley_market": {
+      "name": "Valley Market (Demo Account)",
+      "uuid": "00000000-0000-4000-8000-000000000001",
+      "business": "demo",
+      "api_key": "DEMO-ONLY-NO-KEY",
+      "return_method": "invoice"
+    }
+  },
+  "items": [
+    {
+      "label": "Whole Milk, 1 Gallon - DEMO-1001",
+      "sku": "DEMO-1001",
+      "price": 4.5,
+      "uuid": "10000000-0000-4000-8000-000000000001"
+    },
+    {
+      "label": "Chocolate Milk, 1 Gallon - DEMO-1002",
+      "sku": "DEMO-1002",
+      "price": 5.75,
+      "uuid": "10000000-0000-4000-8000-000000000002"
+    },
+    {
+      "label": "Whole Milk, Half Gallon - DEMO-1003",
+      "sku": "DEMO-1003",
+      "price": 3.25,
+      "uuid": "10000000-0000-4000-8000-000000000003"
+    },
+    {
+      "label": "Chocolate Milk, Half Gallon - DEMO-1004",
+      "sku": "DEMO-1004",
+      "price": 4.5,
+      "uuid": "10000000-0000-4000-8000-000000000004"
+    },
+    {
+      "label": "Cold Brew Coffee Milk, Half Gallon - DEMO-1005",
+      "sku": "DEMO-1005",
+      "price": 6.5,
+      "uuid": "10000000-0000-4000-8000-000000000005"
+    },
+    {
+      "label": "Whole Milk, 16 oz - DEMO-1006",
+      "sku": "DEMO-1006",
+      "price": 2.25,
+      "uuid": "10000000-0000-4000-8000-000000000006"
+    },
+    {
+      "label": "Chocolate Milk, 16 oz - DEMO-1007",
+      "sku": "DEMO-1007",
+      "price": 2.75,
+      "uuid": "10000000-0000-4000-8000-000000000007"
+    },
+    {
+      "label": "Strawberry Milk, 16 oz - DEMO-1008",
+      "sku": "DEMO-1008",
+      "price": 2.75,
+      "uuid": "10000000-0000-4000-8000-000000000008"
+    },
+    {
+      "label": "Heavy Cream, 32 oz - DEMO-1009",
+      "sku": "DEMO-1009",
+      "price": 5.95,
+      "uuid": "10000000-0000-4000-8000-000000000009"
+    },
+    {
+      "label": "Heavy Cream, 16 oz - DEMO-1010",
+      "sku": "DEMO-1010",
+      "price": 3.6,
+      "uuid": "10000000-0000-4000-8000-000000000010"
+    },
+    {
+      "label": "Salted Butter, 1 lb - DEMO-1011",
+      "sku": "DEMO-1011",
+      "price": 5.25,
+      "uuid": "10000000-0000-4000-8000-000000000011"
+    },
+    {
+      "label": "Salted Butter, 2 lb - DEMO-1012",
+      "sku": "DEMO-1012",
+      "price": 9.5,
+      "uuid": "10000000-0000-4000-8000-000000000012"
+    },
+    {
+      "label": "Half and Half, Quart - DEMO-1013",
+      "sku": "DEMO-1013",
+      "price": 3.95,
+      "uuid": "10000000-0000-4000-8000-000000000013"
+    },
+    {
+      "label": "Vanilla Milk, 16 oz - DEMO-1014",
+      "sku": "DEMO-1014",
+      "price": 2.85,
+      "uuid": "10000000-0000-4000-8000-000000000014"
+    }
+  ],
+  "businesses": {
+    "demo": {
+      "name": "Wholesale Dairy Demo",
+      "manager_url": "http://127.0.0.1:7255/mock-api/sales-invoice-form",
+      "api_key": "DEMO-ONLY-NO-KEY"
+    }
+  }
+}

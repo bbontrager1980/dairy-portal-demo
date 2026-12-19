@@ -1,0 +1,25 @@
+# Exclude everything by default
+*
+
+# Required application and deployment files
+!Dockerfile
+!fly.toml
+!requirements.txt
+!app.py
+!config.json
+!demo_mock.py
+!README.md
+
+# Application frontend directories
+!templates/
+!templates/**
+!static/
+!static/**
+
+# Exclude Python cache files
+**/__pycache__
+**/*.pyc
+
+# Exclude environment files and secrets
+.env
+.env.*
