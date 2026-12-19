@@ -968,16 +968,69 @@ HTML_FORM = """
           }
           const ord = data.order;
           latestFetchedOrder = ord;
-          let rowsHtml = "";
-          for (const line of ord.lines) {
-            rowsHtml += "<tr><td>" + line.LineDescription + "</td><td>" + Math.round(line.Qty) + "</td><td>$" + Number(line.SalesUnitPrice).toFixed(2) + "</td></tr>";
+          const money = new Intl.NumberFormat("en-US", {
+            style: "currency",
+            currency: "USD"
+          });
+
+          function escapeHtml(value) {
+            const el = document.createElement("span");
+            el.textContent = String(value ?? "");
+            return el.innerHTML;
           }
+
+          let rowsHtml = "";
+          let orderedUnits = 0;
+          let returnedUnits = 0;
+          let grossCents = 0;
+          let returnCents = 0;
+
+          for (const line of ord.lines) {
+            const qty = Number(line.Qty);
+            const price = Number(line.SalesUnitPrice);
+            const lineCents = Math.round(qty * price * 100);
+
+            if (qty < 0) {
+              returnedUnits += Math.abs(qty);
+              returnCents += Math.abs(lineCents);
+            } else {
+              orderedUnits += qty;
+              grossCents += lineCents;
+            }
+
+            rowsHtml +=
+              "<tr>" +
+              "<td>" + escapeHtml(line.LineDescription) + "</td>" +
+              "<td>" + qty + "</td>" +
+              "<td>" + money.format(price) + "</td>" +
+              "<td>" + money.format(lineCents / 100) + "</td>" +
+              "</tr>";
+          }
+
+          const netUnits = orderedUnits - returnedUnits;
+          const netSubtotal = (grossCents - returnCents) / 100;
+
           existingOrderBody.innerHTML =
-            "<p><strong>Invoice #:</strong> " + ord.reference + "</p>" +
-            "<p><strong>Delivery Date:</strong> " + ord.delivery_date + "</p>" +
-            "<p><strong>Logged:</strong> " + ord.timestamp + "</p>" +
-            "<p><strong>Total Units:</strong> " + ord.total_units + "</p>" +
-            "<table class='order-preview-table'><tr><th>Item</th><th>Qty</th><th>Price</th></tr>" + rowsHtml + "</table>";
+            "<p><strong>Invoice #:</strong> " + escapeHtml(ord.reference) + "</p>" +
+            "<p><strong>Delivery Date:</strong> " + escapeHtml(ord.delivery_date) + "</p>" +
+            "<p><strong>Logged:</strong> " + escapeHtml(ord.timestamp) + "</p>" +
+
+            "<p><strong>Ordered Units:</strong> " + orderedUnits +
+            " &nbsp; | &nbsp; <strong>Returned Units:</strong> " + returnedUnits +
+            " &nbsp; | &nbsp; <strong>Net Units:</strong> " + netUnits + "</p>" +
+
+            "<div style='overflow-x:auto;'>" +
+            "<table class='order-preview-table'>" +
+            "<thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead>" +
+            "<tbody>" + rowsHtml + "</tbody>" +
+            "<tfoot>" +
+            "<tr><td colspan='3'><strong>Gross Order</strong></td><td>" +
+            money.format(grossCents / 100) + "</td></tr>" +
+            "<tr><td colspan='3'><strong>Return Credit</strong></td><td>" +
+            money.format(-returnCents / 100) + "</td></tr>" +
+            "<tr><td colspan='3'><strong>Estimated Net Subtotal</strong></td><td><strong>" +
+            money.format(netSubtotal) + "</strong></td></tr>" +
+            "</tfoot></table></div>";
           loadIntoFormBtn.style.display = "inline-block";
         } catch (err) {
           existingOrderBody.innerHTML = "<p>Could not load existing order.</p>";
