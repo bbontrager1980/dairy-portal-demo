@@ -136,8 +136,52 @@ SUBMIT_GUARD_SCRIPT = """
     let submitting = false;
     let suggestedMode = null;
 
+    const quantitySelector =
+      'input[type="number"][name^="qty_"], input[type="number"][name^="ret_"]';
+
+    function getSectionQuantityFields(input) {
+      const section = input.closest("#mainOrderSection, #returnsPanel");
+
+      if (!section) return [];
+
+      return Array.from(section.querySelectorAll(quantitySelector))
+        .filter(function (field) {
+          return !field.disabled && !field.readOnly;
+        });
+    }
+
+    // Tell mobile keyboards whether to display Next or Done.
+    form.querySelectorAll(quantitySelector).forEach(function (input) {
+      const fields = getSectionQuantityFields(input);
+      const isLast = fields.indexOf(input) === fields.length - 1;
+
+      input.setAttribute("enterkeyhint", isLast ? "done" : "next");
+    });
+
+    // Enter advances through quantities, never submits an order.
+    form.addEventListener("keydown", function (e) {
+      const input = e.target;
+
+      if (!input.matches(quantitySelector)) return;
+      if (e.isComposing || e.key !== "Enter") return;
+
+      e.preventDefault();
+
+      const fields = getSectionQuantityFields(input);
+      const index = fields.indexOf(input);
+      const next = fields[index + 1];
+
+      if (next) {
+        next.focus();
+        next.select();
+      } else {
+        input.blur();
+      }
+    });
+
+
     function unlockSubmitButtons() {
-      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+      form.querySelectorAll('[data-order-submit]').forEach(function (btn) {
         delete btn.dataset.submitted;
         btn.disabled = false;
         if (btn.tagName === "BUTTON") {
@@ -275,7 +319,7 @@ SUBMIT_GUARD_SCRIPT = """
     }
 
     function lockSubmitButtons() {
-      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach(function (btn) {
+      form.querySelectorAll('[data-order-submit]').forEach(function (btn) {
         btn.dataset.submitted = "true";
         btn.disabled = true;
         if (btn.tagName === "BUTTON") {
@@ -287,7 +331,15 @@ SUBMIT_GUARD_SCRIPT = """
     }
 
     form.addEventListener("submit", function (e) {
-      const firstSubmitBtn = form.querySelector('button[type="submit"], input[type="submit"]');
+      e.preventDefault();
+    });
+
+    form.querySelectorAll("[data-order-submit]").forEach(function (btn) {
+      btn.addEventListener("click", handleExplicitSubmission);
+    });
+
+    function handleExplicitSubmission(e) {
+      const firstSubmitBtn = form.querySelector("[data-order-submit]");
       if (firstSubmitBtn && firstSubmitBtn.dataset.submitted === "true") {
         e.preventDefault();
         return;
@@ -308,7 +360,7 @@ SUBMIT_GUARD_SCRIPT = """
 
       e.preventDefault();
       submitOrderAsync();
-    });
+    }
 
     if (confirmBtn) {
       confirmBtn.addEventListener("click", function () {
@@ -1203,7 +1255,7 @@ HTML_FORM = """
       </table>
       <div class="action-strip">
         <button type="button" class="secondary-btn" id="returnToOrderBottomBtn">Return to Order</button>
-        <button type="submit" class="submit-btn">Submit Order</button>
+        <button type="button" class="submit-btn" data-order-submit>Submit Order</button>
       </div>
     </div>
     {% endif %}
@@ -1232,7 +1284,7 @@ HTML_FORM = """
           <button type="button" class="secondary-btn" id="ifYouHaveReturnsBtn">If You Have Returns</button>
         {% endif %}
       </div>
-      <button type="submit" class="submit-btn">Submit Order</button>
+      <button type="button" class="submit-btn" data-order-submit>Submit Order</button>
     </div>
   </form>
 
