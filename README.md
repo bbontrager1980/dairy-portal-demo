@@ -20,7 +20,45 @@ The application was developed to centralize customer ordering,
 improve order visibility, and reduce manual administrative work.
 
 The production version has been deployed in an active business
-environment and is used by wholesale customers.
+environment and serves 39 wholesale customer accounts.
+
+The public repository contains a separate demonstration implementation
+using synthetic data and simulated accounting integration.
+
+## Production Implementation
+
+As of December 20, 2026:
+
+| Metric | Verified Result |
+|---|---:|
+| Configured Customer Accounts | 39 |
+| Automated Unit Tests | 302 passed |
+| Automated HTTP Integration Tests | 113 passed |
+| Total Automated Tests | 415 passed |
+| Live Customer Interface Checks | 39/39 passed |
+| Failed Checks in Latest Validation | 0 |
+
+The production implementation integrates directly with Manager.io
+through REST APIs and supports controlled customer ordering,
+invoice amendments, return processing, and accounting validation.
+
+### Production Engineering and Reliability
+
+- Accounting record discovery and customer identity verification.
+- Date-specific invoice retrieval and amendment safeguards.
+- Invoice revision fingerprints to detect conflicting changes.
+- Role-aware handling of purchases and product returns.
+- Transaction state tracking using a persistent SQLite journal.
+- Server-side quantity, pricing, and submission validation.
+- Controlled deployments with verified configuration backups.
+- SHA-256 integrity verification before configuration activation.
+- Post-deployment HTTP validation across all 39 customer accounts.
+
+Production source code, customer records, credentials, and operational
+configuration are not included in this public repository.
+
+The production implementation and public demonstration are maintained
+separately and do not currently have complete feature parity.
 
 ## Application Capabilities
 
@@ -76,6 +114,8 @@ The application itself is not an AI-powered ordering system.
 
 ## Testing and Validation
 
+### Public Demo Validation
+
 Development included iterative manual testing across desktop
 and mobile devices.
 
@@ -95,8 +135,72 @@ and mobile devices.
 Testing focused on practical customer workflows, defect
 identification, and verification of corrective changes.
 
-These were manual functional and regression tests, not a
-comprehensive automated test suite or formal security audit.
+These public demo checks were manual functional and regression
+tests. The production implementation subsequently established a
+separate automated validation suite.
+
+### Production Automated Testing
+
+| Test Category | Passed |
+|---|---:|
+| Unit Tests | 302 |
+| HTTP Integration Tests | 113 |
+| **Total** | **415** |
+
+The production test suite covers business rules, accounting identity
+validation, order discovery, quantity validation, return calculations,
+amendment safeguards, transaction states, and failure handling.
+
+Automated integration testing uses isolated Docker containers,
+synthetic configuration, simulated accounting responses, and
+restricted network access to prevent unintended live transactions.
+
+The automated suite is maintained with the private production
+implementation and is not currently included in this public repository.
+
+### Controlled Live Validation
+
+Production validation included:
+
+- Successful creation of a designated test invoice.
+- Retrieval and verification of persisted accounting records.
+- Repeated amendments to the same invoice.
+- Addition and subsequent removal of product returns.
+- Verification of invoice quantities, prices, and financial totals.
+- Removal of the designated test invoice after validation.
+- Successful HTTP interface checks across all 39 customer accounts.
+
+### Technical Troubleshooting Case Study
+
+During controlled live testing, an invoice amendment was accepted
+by the accounting system but rejected by the application's
+post-write verification.
+
+Investigation identified a numeric representation difference:
+the submitted integer quantity was returned by the accounting
+system as an equivalent floating-point value.
+
+The revision fingerprint logic was corrected to normalize equivalent
+numeric representations while preserving detection of meaningful
+changes to accounting records.
+
+A regression test was added, and subsequent live amendments,
+return additions, and return removals completed successfully.
+
+This process demonstrated defect investigation, root-cause analysis,
+corrective implementation, regression testing, and controlled
+production validation.
+
+### Known Limitations
+
+- The public demo does not yet include the complete production
+  implementation or automated test suite.
+- Production transaction tracking does not yet provide fully
+  automated recovery and reconciliation.
+- Automated product availability synchronization remains under
+  development.
+- Automated infrastructure health checks are not yet configured.
+- Testing does not constitute a formal security audit.
 
 ## Public Demo
 
