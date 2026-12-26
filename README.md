@@ -277,3 +277,42 @@ Implemented and deployed additional workflow and reliability improvements based 
 - Zero validation failures across these checks.
 
 These results apply to the private production implementation. The public demonstration uses synthetic data and does not connect to the production accounting system.
+
+## Production Security & Release Validation
+
+**Latest production milestone: December 26, 2026**
+
+The commercial implementation underwent a structured security
+hardening, deployment, and acceptance testing cycle.
+
+| Validation category | Result |
+|---|---:|
+| Live customer acceptance | 39/39 passed |
+| Authorized driver customer access | 38/38 passed |
+| Automated browser acceptance | 78/78 passed |
+| PDF confirmation validation | 4/4 passed |
+| Browser test failures | 0 |
+| Skipped browser checks | 0 |
+
+### Engineering & Operational Highlights
+
+- Hardened authentication and authorization controls.
+- Validated customer-specific access restrictions.
+- Automated desktop and mobile browser regression testing using Playwright.
+- Verified order submission and amendment workflows in an isolated test environment.
+- Validated content security policies and HTTP security headers.
+- Prepared and verified production backups and deployment rollback procedures.
+- Completed accounting API credential rotation and revocation verification.
+- Maintained release documentation and SHA-256 evidence integrity checks.
+
+### Validation Scope
+
+Production acceptance testing was read-only. Transactional browser
+testing used synthetic data and isolated accounting integrations.
+Live accounting write permissions were not independently exercised.
+
+The public demonstration remains separate from the commercial
+production environment and uses synthetic customer and accounting data.
+
+Production credentials, customer information, internal configuration,
+and raw security evidence are excluded from this documentation update.
